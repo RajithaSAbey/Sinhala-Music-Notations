@@ -76,3 +76,45 @@ export function same(a, b) {
   const x = nospace(a), y = nospace(b);
   return Math.min(x.length, y.length) >= 4 && similarity(a, b) >= 0.8;
 }
+
+// ---- singer names typed in English letters as they sound ("Victor Rathnayake" -> වික්ටර් රත්නායක) ----
+// Same rules as .github/backup/singer_match.py in the REST repository (the nightly job); both are tested with the same examples.
+export const SINGER_MIN_SCORE = 0.72;
+export const SINGER_MIN_MARGIN = 0.12;
+const words = (s) => key(s).split(' ').filter(Boolean);
+const noVowels = (t) => t.replace(/[aeiou]/g, '');
+const ratio = (a, b) => (a && b ? 1 - edit(a, b) / Math.max(a.length, b.length) : 0);
+function wordSim(a, b) {
+  let best = 0;
+  for (const v of new Set([a, a.replace(/c/g, 'k'), a.replace(/c/g, 's')].map((x) => x.replace(/z/g, 'j').replace(/x/g, 'ks')))) {
+    const full = ratio(v, b);
+    const sk = ratio(noVowels(v), noVowels(b));
+    let s = Math.max(full, 0.6 * full + 0.4 * sk);
+    if (v.length >= 4 && b.startsWith(v.slice(0, Math.max(4, v.length - 1)))) s = Math.max(s, 0.85);
+    best = Math.max(best, s);
+  }
+  return best;
+}
+export function singerScore(typed, name) {
+  let t = words(typed);
+  const n = words(name);
+  const long = t.filter((x) => x.length > 1);
+  if (long.length) t = long; // initials (W. D.) say little
+  if (!t.length || !n.length) return 0;
+  const used = new Set();
+  let total = 0;
+  for (const a of t) {
+    let best = 0, bi = -1;
+    n.forEach((b, i) => { if (used.has(i)) return; const s = wordSim(a, b); if (s > best) { best = s; bi = i; } });
+    if (bi >= 0 && best >= 0.5) used.add(bi);
+    total += best;
+  }
+  return (total / t.length) * (0.75 + 0.25 * used.size / n.length);
+}
+/** The known Sinhala name that was meant, or null when it is not clear enough. */
+export function matchSinger(typed, names) {
+  const ranked = names.map((n) => [singerScore(typed, n), n]).sort((a, b) => b[0] - a[0]);
+  if (!ranked.length) return null;
+  const second = ranked.length > 1 ? ranked[1][0] : 0;
+  return ranked[0][0] >= SINGER_MIN_SCORE && ranked[0][0] - second >= SINGER_MIN_MARGIN ? ranked[0][1] : null;
+}

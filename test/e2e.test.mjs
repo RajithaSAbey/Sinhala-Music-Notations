@@ -673,7 +673,7 @@ test('singer tiles are in Sinhala alphabetical order', async () => {
   await shot(page, 'singers-sinhala');
 });
 
-test('singer names must be in Sinhala letters: English spelling of a known singer is converted, an unknown one is refused', async () => {
+test('singer typed in English as it sounds: a known singer is matched, an unknown one is sent as typed for the nightly job', async () => {
   const { gh } = newGitHub();
   const page = await open(gh);
   await ready(page);
@@ -684,19 +684,22 @@ test('singer names must be in Sinhala letters: English spelling of a known singe
     await page.getByRole('button', { name: 'More' }).click();
     await page.getByRole('button', { name: /Change the name or singer/ }).click();
     await page.getByRole('combobox', { name: 'Singer' }).fill(singer);
-    await page.getByRole('button', { name: 'Save' }).click();
   };
-  await rename('Brand New Person');
-  await page.waitForFunction(() => /Sinhala letters/.test(document.querySelector('#toast')?.textContent || ''));
-  assert.equal(gh.edits.length, 0, 'nothing was sent');
-  assert.equal(await page.locator('.dialog').count(), 1, 'the box stays open so nothing typed is lost');
-  await page.getByRole('combobox', { name: 'Singer' }).fill('Amaradeva');
+  await rename('Amaradeva');
+  await page.waitForFunction(() => /Will be saved as: .*අමරදේව/.test([...document.querySelectorAll('.singer-note')].map((n) => n.textContent).join(' ')));
   await page.getByRole('button', { name: 'Save' }).click();
   await page.waitForFunction(() => /reaches everyone/.test(document.querySelector('#toast')?.textContent || ''));
   assert.equal(gh.edits.length, 1);
   assert.equal(gh.edits[0].singer, 'අමරදේව');
+  // nobody in the library sounds like this: it is sent as typed and the nightly job looks at it
+  await rename('Brand New Person');
+  await page.waitForFunction(() => /Not in the list yet/.test([...document.querySelectorAll('.singer-note')].map((n) => n.textContent).join(' ')));
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.waitForFunction(() => document.querySelector('.dialog') === null);
+  assert.equal(gh.edits.at(-1).singer, 'Brand New Person');
   // a Sinhala name that is new is fine
   await rename('ගාමිණී ෆොන්සේකා');
+  await page.getByRole('button', { name: 'Save' }).click();
   await page.waitForTimeout(300);
   assert.equal(gh.edits.at(-1).singer, 'ගාමිණී ෆොන්සේකා');
 });

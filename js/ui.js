@@ -133,7 +133,7 @@ export function fmtBytes(n) {
  * A singer name box that suggests existing singers while typing (Sinhala or English letters), so the same singer is
  * not spelled five different ways. Tap a suggestion to use it.
  */
-export function singerField(lib, { value = '', label = 'Singer', placeholder = 'Singer, in Sinhala letters (can be left empty)', onInput } = {}) {
+export function singerField(lib, { value = '', label = 'Singer', placeholder = 'Singer: Sinhala letters, or English as it sounds (can be left empty)', onInput } = {}) {
   const input = h('input', { type: 'text', class: 'field', value, placeholder, 'aria-label': label, autocomplete: 'off', autocapitalize: 'words', role: 'combobox', 'aria-expanded': 'false' });
   const list = h('div', { class: 'suggest', role: 'listbox', 'aria-label': 'Singers already in the library' });
   let singers = null;
@@ -151,9 +151,19 @@ export function singerField(lib, { value = '', label = 'Singer', placeholder = '
     list.replaceChildren(...hits.map((s) => h('button', { class: 'chip', type: 'button', role: 'option', onclick: () => { input.value = s.name; onInput?.(s.name); draw(); input.focus(); } }, s.name, h('span', { class: 'muted small' }, ` · ${s.count}`))));
     list.hidden = !hits.length;
   };
-  input.addEventListener('input', () => { onInput?.(input.value); draw(); });
+  const note = h('div', { class: 'muted small singer-note', 'aria-live': 'polite' });
+  note.hidden = true;
+  const explain = () => {
+    const q = input.value.trim();
+    if (!q || !/[A-Za-z]/.test(q)) { note.hidden = true; return; }
+    const r = lib.resolveSinger(q);
+    note.hidden = false;
+    note.textContent = r.matched ? `Will be saved as: ${r.name}`
+      : lib.isPublic ? 'Not in the list yet. It is saved as you typed, and the Sinhala spelling is added within a few hours.' : 'Not in the list. Please use Sinhala letters.';
+  };
+  input.addEventListener('input', () => { onInput?.(input.value); draw(); explain(); });
   list.hidden = true;
-  return { el: h('div', { class: 'singer-field' }, input, list), input };
+  return { el: h('div', { class: 'singer-field' }, input, list, note), input };
 }
 
 /** Name + singer in one box. Resolves { title, singer } or null. */
@@ -204,7 +214,17 @@ export function titleField(lib, { value = '', exceptUid = '', placeholder = 'Son
     list.replaceChildren(...hits.map((s) => h('button', { class: 'chip', type: 'button', role: 'option', onclick: () => { input.value = s.title; onInput?.(s.title); onPick?.(s); draw(); input.focus(); } }, s.title, s.singer ? h('span', { class: 'muted small' }, ` · ${s.singer}`) : null)));
     list.hidden = !hits.length;
   };
-  input.addEventListener('input', () => { onInput?.(input.value); draw(); });
+  const note = h('div', { class: 'muted small singer-note', 'aria-live': 'polite' });
+  note.hidden = true;
+  const explain = () => {
+    const q = input.value.trim();
+    if (!q || !/[A-Za-z]/.test(q)) { note.hidden = true; return; }
+    const r = lib.resolveSinger(q);
+    note.hidden = false;
+    note.textContent = r.matched ? `Will be saved as: ${r.name}`
+      : lib.isPublic ? 'Not in the list yet. It is saved as you typed, and the Sinhala spelling is added within a few hours.' : 'Not in the list. Please use Sinhala letters.';
+  };
+  input.addEventListener('input', () => { onInput?.(input.value); draw(); explain(); });
   list.hidden = true;
-  return { el: h('div', { class: 'singer-field' }, input, list), input };
+  return { el: h('div', { class: 'singer-field' }, input, list, note), input };
 }

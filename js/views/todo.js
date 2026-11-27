@@ -49,7 +49,7 @@ export function todoTab(root) {
     const note = h('p', { class: 'muted small', 'aria-live': 'polite' });
     const hint = h('div', { class: 'chips', 'aria-label': 'Songs with a similar name' });
     const title = h('input', { type: 'text', class: 'field', placeholder: 'Song name (as written on the picture)', 'aria-label': 'Song name', autocomplete: 'off', enterkeyhint: 'done' });
-    const singerBox = singerField(lib, { placeholder: 'Singer (if you know; can be empty)' });
+    const singerBox = singerField(lib, { placeholder: 'Singer (if you know; English as it sounds is fine)' });
     const singer = singerBox.input;
     const save = h('button', { class: 'btn primary', type: 'button', onclick: doSave }, 'Save and next');
     const pager = s.pages.length > 1 ? h('div', { class: 'pager' },

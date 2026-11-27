@@ -69,3 +69,15 @@ test('Sinhala alphabetical order', () => {
   const names = ['නන්දා මාලිනී', 'Victor', 'ගුණදාස', 'අමරදේව', 'Amaradeva', 'කරුණාරත්න', 'ඉන්ද්‍රානි', 'ආනන්ද'];
   assert.deepEqual([...names].sort(compareSinhala), ['අමරදේව', 'ආනන්ද', 'ඉන්ද්‍රානි', 'කරුණාරත්න', 'ගුණදාස', 'නන්දා මාලිනී', 'Amaradeva', 'Victor']);
 });
+
+test('a singer typed in English as it sounds finds the Sinhala spelling (same examples as the nightly job)', async () => {
+  const { matchSinger } = await import('../js/phonetic.js');
+  const cases = {
+    'Sunil Edirisinghe': 'සුනිල් එදිරිසිංහ', 'Victor Rathnayake': 'වික්ටර් රත්නායක', Amaradeva: 'ඩබ්. ඩී. අමරදේව', 'W D Amaradewa': 'ඩබ්. ඩී. අමරදේව',
+    'H R Jothipala': 'එච්. ආර්. ජෝතිපාල', 'Nanda Malini': 'නන්දා මාලිනී', 'Edward Jayakody': 'එඩ්වඩ් ජයකොඩි', 'Milton Mallawarachchi': 'මිල්ටන් මල්ලවආරච්චි',
+    'Gunadasa Kapuge': 'ගුණදාස කපුගේ', 'Clarence Wijewardena': 'ක්ලැරන්ස් විජේවර්ධන', 'T M Jayarathna': 'ටී. එම්. ජයරත්න', 'Milton Perera': 'මිල්ටන් පෙරේරා', 'Marvin Perera': 'මර්වින් පෙරේරා',
+  };
+  const known = [...new Set([...Object.values(cases), 'සුජාතා අත්තනායක', 'සුරේන්ද්‍ර පෙරේරා', 'මර්වින් මිහිඳුකුල', 'නෙවිල් ප්‍රනාන්දු', 'ජනක වික්‍රමසිංහ'])].sort();
+  for (const [typed, want] of Object.entries(cases)) assert.equal(matchSinger(typed, known), want, typed);
+  for (const typed of ['Zzz Qqq', 'Perera', 'Mervin', 'Rukmani Devi']) assert.equal(matchSinger(typed, known), null, typed);
+});

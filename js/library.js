@@ -1,7 +1,7 @@
 // The database as this device sees it: songs, albums, pictures, and keeping them in step with GitHub.
 import { Repo } from './github.js';
 import { idb, prefs, pictures } from './store.js';
-import { Index, tokens, key, similarity, same, hasSinhala } from './phonetic.js';
+import { Index, tokens, key, similarity, same, hasSinhala, matchSinger } from './phonetic.js';
 import { text, utf8, gitBlobSha, uuid, sleep, RateLimited, PermanentError } from './util.js';
 import { PUBLIC_BASE, EDIT_URL } from './config.js';
 
@@ -418,17 +418,22 @@ export class Library extends EventTarget {
    * Returns the name to save.
    */
   normalizeSinger(input) {
-    const name = String(input ?? '').replace(/\s+/g, ' ').trim();
-    if (!name || !/[A-Za-z]/.test(name)) return name;
-    const k = key(name).replace(/ /g, '');
-    let best = null, bestSim = 0;
-    for (const e of this.singers()) {
-      if (!hasSinhala(e.name) || /[A-Za-z]/.test(e.name)) continue;
-      const sim = similarity(name, e.name);
-      if (sim > bestSim) { best = e; bestSim = sim; }
-    }
-    if (best && (bestSim >= 0.85 || key(best.name).replace(/ /g, '') === k)) return best.name;
+    const { name, matched, typedOnly } = this.resolveSinger(input);
+    if (matched || !typedOnly) return name;
+    // a visitor may type the sound in English letters: it is sent as typed and the nightly job finds the Sinhala spelling
+    if (this.isPublic) return name;
     throw new Error('Please write the singer\'s name in Sinhala letters. Start typing and pick the singer from the list, or use a Sinhala keyboard.');
+  }
+
+  /** What a typed singer name will become: { name, matched } (matched = found in the library), typedOnly = English letters nobody could match. */
+  resolveSinger(input) {
+    const name = String(input ?? '').replace(/\s+/g, ' ').trim();
+    if (!name || !/[A-Za-z]/.test(name)) return { name, matched: false, typedOnly: false };
+    const known = this.singers().map((e) => e.name).filter((n) => hasSinhala(n) && !/[A-Za-z]/.test(n));
+    const k = key(name).replace(/ /g, '');
+    const exact = known.find((n) => key(n).replace(/ /g, '') === k);
+    const hit = exact || matchSinger(name, known);
+    return hit ? { name: hit, matched: true, typedOnly: false } : { name, matched: false, typedOnly: true };
   }
 
   singers() {
