@@ -30,6 +30,29 @@ async function edit(req, env, cors, ip) {
   return json(200, { ok: true }, cors);
 }
 
+/**
+ * A shared album: a name and a list of songs. Anyone can make one; the maker gets a secret `key` (kept on their device)
+ * and only that key can change or delete the album later. Only a request: the import job checks it and publishes it.
+ */
+async function album(req, env, cors, ip) {
+  let body;
+  try { body = JSON.parse(await req.text()); } catch { return json(400, { error: 'Bad request.' }, cors); }
+  const id = String(body?.id ?? ''), key = String(body?.key ?? '');
+  const op = body?.op === 'delete' ? 'delete' : 'save';
+  if (!GROUP.test(id) || key.length < 16 || key.length > 100) return json(400, { error: 'Bad request.' }, cors);
+  const name = clean(body?.name, 80);
+  const songs = Array.isArray(body?.songs) ? [...new Set(body.songs.map(String).filter((u) => GROUP.test(u)))].slice(0, 300) : [];
+  if (op === 'save' && !name) return json(400, { error: 'The album needs a name.' }, cors);
+  if (SPAM.test(name)) return json(400, { error: 'Web addresses are not allowed in a name.' }, cors);
+  const enc = new TextEncoder();
+  const hash = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(text)))].map((b) => b.toString(16).padStart(2, '0'));
+  const who = (await hash(`${ip}|${env.SALT || 'salt'}`)).slice(0, 8).join('');
+  const keyHash = (await hash(key)).join('');
+  const k = `albums/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.json`;
+  await env.INTAKE.put(k, JSON.stringify(op === 'delete' ? { id, op, keyHash, at: Date.now() } : { id, op, name, songs, keyHash, at: Date.now() }), { httpMetadata: { contentType: 'application/json' }, customMetadata: { who } });
+  return json(200, { ok: true }, cors);
+}
+
 /** Corrections to a typeset notation sheet, sent by whoever has the review page open. Stored privately, never applied by themselves. */
 async function fix(req, env, cors) {
   const text = await req.text();
@@ -82,7 +105,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: allowed ? 204 : 403, headers: cors });
     if (url.pathname === '/' && req.method === 'GET') return new Response('Sinhala Music Notations: intake is running.', { headers: { 'content-type': 'text/plain' } });
     if (url.pathname === '/fixes') return readFixes(req, env, url);
-    if ((url.pathname !== '/upload' && url.pathname !== '/edit' && url.pathname !== '/fix') || req.method !== 'POST') return json(404, { error: 'not found' }, cors);
+    if ((url.pathname !== '/upload' && url.pathname !== '/edit' && url.pathname !== '/fix' && url.pathname !== '/album') || req.method !== 'POST') return json(404, { error: 'not found' }, cors);
     if (!allowed) return json(403, { error: 'This address may not send pictures.' }, cors);
     if (env.ACCEPTING === 'no') return json(503, { error: 'Uploads are paused for now. Please try again later.' }, cors);
 
@@ -93,6 +116,7 @@ export default {
     }
 
     if (url.pathname === '/edit') return edit(req, env, cors, ip);
+    if (url.pathname === '/album') return album(req, env, cors, ip);
     if (url.pathname === '/fix') return fix(req, env, cors);
 
     const group = req.headers.get('x-group') || '';

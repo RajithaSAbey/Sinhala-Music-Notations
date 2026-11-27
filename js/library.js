@@ -3,7 +3,7 @@ import { Repo } from './github.js';
 import { idb, prefs, pictures } from './store.js';
 import { Index, tokens, key, similarity, same, hasSinhala, matchSinger } from './phonetic.js';
 import { text, utf8, gitBlobSha, uuid, sleep, RateLimited, PermanentError } from './util.js';
-import { PUBLIC_BASE, EDIT_URL } from './config.js';
+import { PUBLIC_BASE, EDIT_URL, ALBUM_URL } from './config.js';
 
 export const NOT_A_SONG = 'NOT-A-SONG';
 export const UNTITLED = 'Untitled';
@@ -56,6 +56,7 @@ export class Library extends EventTarget {
     this.meta = {};
     this.images = new Map(); // in-flight downloads
     this.fileToSong = new Map();
+    if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.flushShared());
   }
 
   get role() { return this.cfg.role; }
@@ -170,6 +171,7 @@ export class Library extends EventTarget {
     }
     if (!failed.length) { this.meta.commit = head.commit; this.meta.syncedAt = Date.now(); } else this.meta.syncedAt = Date.now();
     await this.saveMeta();
+    await this.loadShared();
     return { total, failed: failed.length };
   }
 
@@ -194,6 +196,7 @@ export class Library extends EventTarget {
     this.meta.commit = String(cat.generated || 1); this.meta.syncedAt = Date.now();
     await this.saveMeta();
     this.changed('songs');
+    await this.loadShared();
     return { total: fresh.size, failed: 0 };
   }
 
@@ -339,8 +342,124 @@ export class Library extends EventTarget {
   async deleteSong(uid) { await this.updateSong(uid, (r) => { r.deleted = true; }, 'Delete a song'); }
 
   // ---------- albums ----------
-  albums() { return this.albumList.filter((a) => !a.deleted); }
-  album(uid) { return this.albumList.find((a) => a.uid === uid); }
+  // Albums made here are SHARED: everyone sees them (they are published with the public library). Only the device that made
+  // an album holds its secret key, and only that key can change or delete it. Albums that were private before stay private.
+  sharedList() {
+    const remote = prefs.get('shared.remote', []);
+    const pending = prefs.get('shared.pending', {});
+    const keys = prefs.get('shared.keys', {});
+    const out = new Map();
+    for (const r of remote) {
+      const p = pending[r.uid];
+      if (p?.deleted) continue;
+      out.set(r.uid, { uid: r.uid, name: r.name, songs: [...r.songs], updatedAt: r.updatedAt, deleted: false, shared: true, mine: !!keys[r.uid], waiting: !!p });
+      if (p) Object.assign(out.get(r.uid), { name: p.name, songs: [...p.songs] });
+    }
+    for (const [uid, p] of Object.entries(pending)) if (!out.has(uid) && !p.deleted) out.set(uid, { uid, name: p.name, songs: [...p.songs], updatedAt: p.at, deleted: false, shared: true, mine: !!keys[uid], waiting: true });
+    return [...out.values()];
+  }
+  albums() { return [...this.sharedList(), ...this.albumList.filter((a) => !a.deleted)]; }
+  album(uid) { return this.sharedList().find((a) => a.uid === uid) || this.albumList.find((a) => a.uid === uid); }
+
+  /** The shared albums everyone can see (published next to the public library). */
+  async loadShared() {
+    let cat;
+    try { const res = await fetch(`${PUBLIC_BASE}/albums.json`, { cache: 'no-cache' }); if (!res.ok) return; cat = await res.json(); } catch { return; }
+    if (cat?.v !== 1 || !Array.isArray(cat.albums)) return;
+    const remote = cat.albums.map((x) => ({ uid: String(x.u), name: String(x.n), updatedAt: Number(x.m) || 0, songs: (Array.isArray(x.s) ? x.s : []).map(String) }));
+    const pending = prefs.get('shared.pending', {});
+    const ids = new Map(remote.map((r) => [r.uid, r]));
+    for (const [uid, p] of Object.entries(pending)) {
+      const r = ids.get(uid);
+      if (Date.now() - p.at > 4 * 86400_000 || (p.deleted && !r) || (r && r.updatedAt >= p.at)) delete pending[uid]; // the library caught up (or nobody answered for days)
+    }
+    prefs.set('shared.pending', pending);
+    prefs.set('shared.remote', remote);
+    this.changed('albums');
+  }
+
+  /** Sends the current state of a shared album (after a short quiet time, so a few quick changes make one request). */
+  sendShared(uid, { now = false } = {}) {
+    this.sendTimers ??= new Map();
+    clearTimeout(this.sendTimers.get(uid));
+    const run = async () => {
+      this.sendTimers.delete(uid);
+      const p = prefs.get('shared.pending', {})[uid];
+      const key = prefs.get('shared.keys', {})[uid];
+      if (!p || !key) return;
+      const body = p.deleted ? { id: uid, op: 'delete', key } : { id: uid, op: 'save', name: p.name, songs: p.songs, key };
+      let res;
+      try { res = await fetch(ALBUM_URL, { method: 'POST', body: JSON.stringify(body), keepalive: true }); } catch { throw new Error('No connection. Check your internet and try again.'); }
+      if (!res.ok) {
+        let msg = '';
+        try { msg = (await res.json()).error; } catch { /* no details */ }
+        throw new Error(res.status === 429 ? 'Too many changes at once. Please wait a minute and try again.' : msg || 'The album could not be sent. Please try again.');
+      }
+    };
+    if (now) return run();
+    this.sendTimers.set(uid, setTimeout(() => run().catch(() => { /* the next change sends it again */ }), 1200));
+    return Promise.resolve();
+  }
+  flushShared() { for (const uid of [...(this.sendTimers?.keys() || [])]) this.sendShared(uid, { now: true }).catch(() => {}); }
+
+  setPending(uid, state) {
+    const pending = prefs.get('shared.pending', {});
+    pending[uid] = { ...state, at: Date.now() };
+    prefs.set('shared.pending', pending);
+    this.changed('albums');
+  }
+
+  /** Order inside an album: a shared album keeps its order for everyone; a private one is kept on this device. */
+  albumOrder(a) {
+    if (a.shared) return a.songs.map((u) => this.songs.get(u)).filter((s) => s && !s.deleted);
+    const order = prefs.get('order.' + a.uid, []);
+    const rank = new Map(order.map((u, i) => [u, i]));
+    const songs = a.songs.map((u) => this.songs.get(u)).filter((s) => s && !s.deleted);
+    return songs.sort((x, y) => (rank.has(x.uid) ? rank.get(x.uid) : 1e9) - (rank.has(y.uid) ? rank.get(y.uid) : 1e9) || x._k.localeCompare(y._k));
+  }
+  setAlbumOrder(a, uids) {
+    if (a.shared) return this.editAlbum(a.uid, (x) => { x.songs = uids; });
+    prefs.set('order.' + a.uid, uids);
+    return Promise.resolve();
+  }
+  /** A new album is shared with everyone. */
+  async createAlbum(name) {
+    const uid = uuid();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const key = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const keys = prefs.get('shared.keys', {});
+    keys[uid] = key; prefs.set('shared.keys', keys);
+    this.setPending(uid, { name: name.trim(), songs: [] });
+    try { await this.sendShared(uid, { now: true }); } catch (e) {
+      const pending = prefs.get('shared.pending', {}); delete pending[uid]; prefs.set('shared.pending', pending);
+      delete keys[uid]; prefs.set('shared.keys', keys); this.changed('albums');
+      throw e;
+    }
+    return this.album(uid);
+  }
+  async editAlbum(uid, fn) {
+    const a = this.album(uid); if (!a) return;
+    if (!a.shared) { fn(a); a.updatedAt = Date.now(); await this.saveAlbums(); return; }
+    if (!a.mine) throw new Error('Only the person who made this album can change it.');
+    const copy = { name: a.name, songs: [...a.songs], deleted: false };
+    fn(copy);
+    this.setPending(uid, copy.deleted ? { name: a.name, songs: a.songs, deleted: true } : { name: String(copy.name).trim() || a.name, songs: copy.songs });
+    await this.sendShared(uid, { now: !!copy.deleted });
+  }
+  async addToAlbum(uid, songUids) { await this.editAlbum(uid, (a) => { for (const s of songUids) if (!a.songs.includes(s)) a.songs.push(s); }); }
+  /** The admin can take any shared album off the public list (for example one with a bad name). */
+  async removeSharedAsAdmin(uid) {
+    if (!this.repo) throw new Error('Only the admin can remove other people\'s albums.');
+    const path = this.repo.path('shared/albums.json');
+    const f = await this.repo.fileWithSha(path);
+    const doc = f ? JSON.parse(text(f.bytes)) : { albums: [] };
+    const a = (doc.albums || []).find((x) => x.uid === uid);
+    if (a) { a.deleted = true; a.updatedAt = Date.now(); await this.repo.commit([{ path, bytes: utf8(JSON.stringify(doc, null, 1)) }], 'Remove a shared album'); }
+    const pending = prefs.get('shared.pending', {}); pending[uid] = { name: '', songs: [], deleted: true, at: Date.now() }; prefs.set('shared.pending', pending);
+    this.changed('albums');
+  }
+
+  // ---- private albums (the ones made before albums were shared) ----
   mergeAlbums(remote) {
     const by = new Map(this.albumList.map((a) => [a.uid, a]));
     for (const r of remote) {
@@ -366,23 +485,6 @@ export class Library extends EventTarget {
       throw e;
     }
   }
-  /** Order inside an album (set list) is kept on this device, like a printed set list. */
-  albumOrder(a) {
-    const order = prefs.get('order.' + a.uid, []);
-    const rank = new Map(order.map((u, i) => [u, i]));
-    const songs = a.songs.map((u) => this.songs.get(u)).filter((s) => s && !s.deleted);
-    return songs.sort((x, y) => (rank.has(x.uid) ? rank.get(x.uid) : 1e9) - (rank.has(y.uid) ? rank.get(y.uid) : 1e9) || x._k.localeCompare(y._k));
-  }
-  setAlbumOrder(a, uids) { prefs.set('order.' + a.uid, uids); }
-  async createAlbum(name) {
-    const a = { uid: uuid(), name: name.trim(), updatedAt: Date.now(), deleted: false, songs: [] };
-    this.albumList.push(a); await this.saveAlbums(); return a;
-  }
-  async editAlbum(uid, fn) {
-    const a = this.album(uid); if (!a) return;
-    fn(a); a.updatedAt = Date.now(); await this.saveAlbums();
-  }
-  async addToAlbum(uid, songUids) { await this.editAlbum(uid, (a) => { for (const s of songUids) if (!a.songs.includes(s)) a.songs.push(s); }); }
 
   // ---------- search ----------
   search(query, { list = this.live(), limit = Infinity } = {}) {

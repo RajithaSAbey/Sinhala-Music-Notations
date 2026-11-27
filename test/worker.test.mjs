@@ -83,3 +83,29 @@ test('cannot read, list or delete through the worker', async () => {
   const pre = await worker.fetch(new Request('https://w/upload', { method: 'OPTIONS', headers: { origin: ORIGIN } }), e);
   assert.equal(pre.status, 204);
 });
+
+const album = (e, body, origin = ORIGIN) => worker.fetch(new Request('https://w/album', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { origin } }), e);
+const KEY = 'k'.repeat(24);
+test('a shared album is queued with only a hash of its secret key', async () => {
+  const e = env();
+  const r = await album(e, { id: U, name: '  Sunday   set ', songs: [U, U, 'not-a-uid', '123e4567-e89b-42d3-a456-426614174111'], key: KEY });
+  assert.equal(r.status, 200);
+  const [[k, v]] = [...e.store];
+  assert.match(k, /^albums\/\d+-[0-9a-f]{8}\.json$/);
+  const o = JSON.parse(new TextDecoder().decode(v.v));
+  assert.equal(o.name, 'Sunday set'); assert.equal(o.op, 'save');
+  assert.deepEqual(o.songs, [U, '123e4567-e89b-42d3-a456-426614174111']);
+  assert.match(o.keyHash, /^[0-9a-f]{64}$/); assert.ok(!JSON.stringify(o).includes(KEY));
+});
+test('a shared album can be deleted by its key, and requests are checked', async () => {
+  const e = env();
+  assert.equal((await album(e, { id: U, op: 'delete', key: KEY })).status, 200);
+  assert.equal(JSON.parse(new TextDecoder().decode([...e.store.values()][0].v)).op, 'delete');
+  assert.equal((await album(env(), { id: U, name: '', key: KEY })).status, 400);
+  assert.equal((await album(env(), { id: U, name: 'A', key: 'short' })).status, 400);
+  assert.equal((await album(env(), { id: '../x', name: 'A', key: KEY })).status, 400);
+  assert.equal((await album(env(), { id: U, name: 'see www.spam.com', key: KEY })).status, 400);
+  assert.equal((await album(env(), { id: U, name: 'A', key: KEY }, 'https://evil.example')).status, 403);
+  assert.equal((await album(env({ limitOk: false }), { id: U, name: 'A', key: KEY })).status, 429);
+  assert.equal((await album(env(), 'nope')).status, 400);
+});

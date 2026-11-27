@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { FakeGitHub, sampleDatabase } from './fakegithub.mjs';
 import { create } from '../js/setupcode.js';
-import { PUBLIC_BASE, UPLOAD_URL, EDIT_URL } from '../js/config.js';
+import { PUBLIC_BASE, UPLOAD_URL, EDIT_URL, ALBUM_URL } from '../js/config.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -73,9 +73,17 @@ async function open(gh, { cfg, viewport = { width: 390, height: 844 }, scale = 1
     gh.edits.push(JSON.parse(req.postData()));
     return r.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/json' }, body: '{"ok":true}' });
   });
+  gh.albumPosts ??= [];
+  await context.route(ALBUM_URL, async (r) => {
+    const req = r.request();
+    const h = { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+    gh.albumPosts.push(JSON.parse(req.postData()));
+    return r.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/json' }, body: '{"ok":true}' });
+  });
   await context.route(`${new URL(UPLOAD_URL).origin}/**`, async (r) => {
     const req = r.request();
-    if (req.url() === EDIT_URL) return r.fallback();
+    if (req.url() === EDIT_URL || req.url() === ALBUM_URL) return r.fallback();
     const h = { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
     if (gh.intakeLimitOnce) { gh.intakeLimitOnce = false; return r.fulfill({ status: 429, headers: { ...h, 'retry-after': '1' }, body: JSON.stringify({ error: 'slow down' }) }); }
@@ -87,6 +95,7 @@ async function open(gh, { cfg, viewport = { width: 390, height: 844 }, scale = 1
     const site = gh.publicSite;
     const u = new URL(r.request().url());
     if (!site) return r.fulfill({ status: 404, headers: cors, body: 'no' });
+    if (u.pathname === '/albums.json') return site.albums ? r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(site.albums) }) : r.fulfill({ status: 404, headers: cors, body: 'no' });
     if (u.pathname === '/catalog.json') return r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: site.catalog });
     const m = u.pathname.match(/^\/images\/(.+)$/);
     const img = m && site.images.get(decodeURIComponent(m[1]));
@@ -524,6 +533,44 @@ test('public library: opens with no code, reads everything public, nothing priva
   await page.getByRole('link', { name: 'Settings' }).click();
   await shot(page, 'public-settings');
   assert.equal(gh.calls.length, 0, 'GitHub was never contacted');
+  assert.deepEqual(page.errors, []);
+});
+
+test('shared albums: everyone sees them, anyone can make one, only its maker can change it', async () => {
+  const { gh, db } = newGitHub();
+  const [one, two] = JSON.parse(gh.publicSite.catalog).songs.filter((x) => !x.x).slice(0, 2).map((x) => x.u);
+  gh.publicSite.albums = { v: 1, albums: [{ u: 'aaaaaaaa-0000-4000-8000-000000000001', n: 'Sunday set', m: 5, s: [one, two] }] };
+  const page = await open(gh);
+  await ready(page);
+  await page.getByRole('link', { name: 'Albums' }).click();
+  await page.locator('.card', { hasText: 'Sunday set' }).waitFor();
+  assert.match(await page.locator('.card', { hasText: 'Sunday set' }).textContent(), /2 songs · shared/);
+  await page.locator('.card', { hasText: 'Sunday set' }).click();
+  await page.locator('.songs.ordered .row').first().waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Take out of this album' }).count(), 0, 'someone else\'s album is read-only');
+  assert.equal(await page.getByRole('button', { name: 'Move up' }).count(), 0);
+  await page.getByRole('button', { name: 'Back' }).click();
+  // make one
+  await page.getByRole('button', { name: '+ New' }).click();
+  await page.getByLabel('Album name').fill('My class');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.locator('h1', { hasText: 'My class' }).waitFor();
+  assert.equal(gh.albumPosts.length, 1);
+  assert.equal(gh.albumPosts[0].name, 'My class'); assert.equal(gh.albumPosts[0].op, 'save'); assert.match(gh.albumPosts[0].key, /^[0-9a-f]{32}$/);
+  // it is theirs: it can be renamed, and the change is sent once things go quiet
+  await page.getByRole('button', { name: 'Album options' }).click();
+  await page.getByRole('button', { name: 'Rename the album' }).click();
+  await page.getByLabel('Album name').fill('My choir class');
+  await page.getByRole('button', { name: /Save|OK|Rename/ }).last().click();
+  await page.waitForFunction(() => document.querySelector('h1')?.textContent === 'My choir class');
+  await page.waitForTimeout(1800);
+  assert.equal(gh.albumPosts.length, 2);
+  assert.equal(gh.albumPosts[1].name, 'My choir class'); assert.equal(gh.albumPosts[1].key, gh.albumPosts[0].key);
+  // it is still there after a reload, marked as made by them, while the public list has not caught up
+  await page.reload();
+  await page.getByRole('link', { name: 'Albums' }).click();
+  await page.locator('.card', { hasText: 'My choir class' }).waitFor();
+  assert.match(await page.locator('.card', { hasText: 'My choir class' }).textContent(), /made by you/);
   assert.deepEqual(page.errors, []);
 });
 
