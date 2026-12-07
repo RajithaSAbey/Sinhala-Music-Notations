@@ -70,7 +70,7 @@ test('sending with nothing checked is refused politely', async () => {
   assert.match(await page.textContent('#sent'), /Check at least one bar/);
 });
 
-test('tap notes, then put a bracket or a bar under them', async () => {
+test('tap notes, then put a bracket, a flat line or a sharp tick on them', async () => {
   const page = await browser.newPage({ viewport: { width: 400, height: 900 } });
   await page.route('https://intake.sinhala-music.workers.dev/**', (r) => r.fulfill({ status: 200, body: '{}' }));
   await page.goto(`${base}check/`);
@@ -89,6 +89,14 @@ test('tap notes, then put a bracket or a bar under them', async () => {
   assert.equal(await page.locator('#cells .cell.u').count(), 1);
   await page.click('#bar');                             // again = off
   assert.equal(await page.inputValue('#in'), 'ම ( ග ස ) ධ');
+  // a flat is a line under the note, a sharp Ma a tick above it, and they can sit on the same note
+  await page.locator('#cells .cell').nth(0).click();   // ම (already in the selection of the bracket test: ග was selected, so reset first)
+  await page.click('#tick');
+  assert.match(await page.inputValue('#in'), /ම'/);
+  assert.equal(await page.locator('#cells .cell.tk').count() >= 1, true);
+  await page.fill('#in', 'ම ග ස ධ^');
+  assert.equal(await page.locator('#cells .cell.up').count(), 1);
+  await page.fill('#in', 'ම ( ග ස ) ධ');
   await page.locator('#cells .cell').nth(1).click();
   await page.click('#clr');
   assert.equal(await page.inputValue('#in'), 'ම ග ස ධ');
