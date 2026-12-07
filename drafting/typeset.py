@@ -91,7 +91,7 @@ def line_html(toks, derived=False):
 def bar_html(b):
     lines = ''
     if 'a' in b:
-        lines += line_html(b['a'], derived=b.get('ad', False))
+        lines += line_html(b['a'], derived=b.get('ad', False) or b.get('ok', False))
     if 'm' in b:
         lines += line_html(b['m'], derived=True)
     if 'b' in b:
@@ -111,7 +111,7 @@ def row_html(label, bars, sect=None, tail=None, cls=''):
     return f'<div class="sys {cls}{" hs" if sect else ""}">{s}<div class="lab">{e(label)}</div><div class="bars">' + ''.join(bar_html(b) for b in bars) + f'</div>{t}</div>'
 
 
-def B(a=None, b=None, c=None, ad=False, note=None, m=None):
+def B(a=None, b=None, c=None, ad=False, note=None, m=None, ok=False):
     if ad and b is not None:
         a = [x[1:].upper() if x.startswith('=') else x for x in b]
     d = {}
@@ -125,6 +125,8 @@ def B(a=None, b=None, c=None, ad=False, note=None, m=None):
         d['c'] = c
     if ad:
         d['ad'] = True
+    if ok:
+        d['ok'] = True  # read by the owner: shown in black, not as a guess
     if note:
         d['note'] = note
     return d
@@ -151,9 +153,9 @@ rows.append(row_html('Guit', [
     B(a=['(', 'G', 'M', ')', '|', '(', '—', 'G', ')', '|', 'R', '|', '—'], m=['+', '|', '+', '|', 'D', '|', 'R^'], b=L('+', '|', '+', '|', 'm', '|', 'D'), c=[('Dm', .05)]),
 ], sect='INTRO'))
 rows.append(row_html('SAX', [
-    B(a=['R^', '—', '—', '—'], b=L('R^', '—', '—', '—'), ad=True),
+    B(a=['M^', '—', '—', '—'], b=L('R^', '—', '—', '—'), ok=True),
     B(a=['—', '—', '‡', '—', '—'], b=['—', '—', '‡', '—', '—']),
-    B(a=['S', 'D+_', 'G+_', 'S'], b=L('S', 'D+_', 'G+_', 'S'), ad=True, c=[('Am', .35)]),
+    B(a=['G^', '(', 'S^+', ')', '(', 'D+', ')', 'G^'], b=L('S', 'D+_', 'G+_', 'S'), ok=True, c=[('Am', .35)]),
     B(a=['D+_', 'G+_', 'S', 'D'], b=L('D+_', 'G+_', 'S', 'D'), ad=True),
 ]))
 rows.append(row_html('', [
@@ -164,13 +166,13 @@ rows.append(row_html('', [
 ]))
 rows.append(row_html('Guit', [
     B(a=['R', 'R', 'M', '(', 'M+', ')'], c=[('Dm', .55)]),
-    B(a=['(', 'M', 'M', ')', 'M_', 'M', '—']),
+    B(a=['(', 'D_', 'D', ')', '(', '—', 'D', ')', 'D', '—'], ok=True),
     B(a=['+', '(', 'R^', 'S^', ')', '(', 'R^', 'S^', ')', '(', 'R^', 'S^', ')'], b=L('+', '(', 'R^', 'S^', ')', '(', 'R^', 'S^', ')', '(', 'R^', 'S^', ')'), ad=True, c=[('Bb', .35)], note='SAX'),
     B(a=['N_', '—', 'D', 'P'], b=L('N_', '—', 'D', 'P'), ad=True),
 ]))
 rows.append(row_html('SAX', [
     B(a=['M', '—', '—', '—'], b=L('m', '—', '—', '—'), ad=True, c=[('Dm', .55)], note='ᵖᵐᴳᵐ'),
-    B(a=['(', 'M', 'M', ')', '+M_', 'M+_', 'M+_'], c=[]),
+    B(a=['(', 'D', 'D', ')', '(', '+D', ')', '(', 'D+', ')', '(', 'D+', ')'], c=[], ok=True),
     B(a=['S', 'M', 'P', 'M'], c=[('F', .6)]),
     B(a=['(', 'M', 'R', ')', 'G_', '—'], c=[('C', .65)]),
 ], tail='Guit (bars 2 to 4)'))

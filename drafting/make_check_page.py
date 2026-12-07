@@ -26,8 +26,8 @@ for i, r in enumerate(R):
     a0, b0 = Y[i]
     for j, b in enumerate(r['bars']):
         a = b.get('a')
-        if not a:
-            continue
+        if not a or b.get('ok'):
+            continue  # 'ok': the owner has read this bar himself
         # 'ad': the Sinhala line was never read from the picture (it was made from the English letters), so the page asks for it
         todo = bool(b.get('ad')) and 'b' in b
         if b.get('ad') and not todo:
