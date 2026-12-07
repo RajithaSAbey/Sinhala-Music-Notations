@@ -25,22 +25,33 @@ The original picture is not in the repository. A copy sits inside the draft PDF 
 - Only sheet 1 exists. More sheets need their own `*.rows.json` and `SHEET` name.
 - Sinhala-only notes are still marked as guesses (orange) until someone confirms them on the check page.
 
+## Marks (confirmed by the owner from a printed page in the library)
+- Flat (komal) = a line under the letter. Written `_` after the note: `රි_ ග_ ධ_ නි_`.
+- Sharp Ma (tivra) = a small tick above the ම. Written `'` after the note: `ම'`.
+- Lower octave = a dot under the note. Written `.`.  Higher octave = a dot above. Written `^`.
+- `+` is copied as written; its meaning is not confirmed yet.
+- A bracket `( )` is the arc under a beat group; `-` / `—` is a held beat.
+
 ## Standing rule: the 12 notes
 Whenever notes are suggested, give all 12 Hindustani notes in Sinhala letters, flat and sharp ones included, never only the 7 pure ones:
 
-| Hindustani | Sinhala | Mark |
-|---|---|---|
-| Sa | ස | pure |
-| komal Re | රි♭ | flat |
-| Re | රි | pure |
-| komal Ga | ග♭ | flat |
-| Ga | ග | pure |
-| Ma | ම | pure |
-| tivra Ma | ම♯ | sharp |
-| Pa | ප | pure |
-| komal Dha | ධ♭ | flat |
-| Dha | ධ | pure |
-| komal Ni | නි♭ | flat |
-| Ni | නි | pure |
+| # | Hindustani | Sinhala | Mark |
+|---|---|---|---|
+| 1 | Sa | ස | pure |
+| 2 | komal Re | රි (line under) | flat |
+| 3 | Re | රි | pure |
+| 4 | komal Ga | ග (line under) | flat |
+| 5 | Ga | ග | pure |
+| 6 | Ma | ම | pure |
+| 7 | tivra Ma | ම (tick above) | sharp |
+| 8 | Pa | ප | pure |
+| 9 | komal Dha | ධ (line under) | flat |
+| 10 | Dha | ධ | pure |
+| 11 | komal Ni | නි (line under) | flat |
+| 12 | Ni | නි | pure |
 
-`typeset.py` and the check page do not draw ♭ and ♯ yet; until they do, a suggestion is written out in text.
+The check page and `typeset.py` draw all of these marks. The ♭ and ♯ symbols are not used.
+
+## Open questions for the owner
+- Does a small `m` written under a note in the handwritten sheet mean the sharp Ma?
+- What does the `+` after a note mean?

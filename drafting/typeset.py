@@ -44,6 +44,8 @@ def render_tok(tok, derived=False):
             marks += '<i class="dot dn"></i>'
         elif ch == '_':
             und = True
+        elif ch == "'":
+            marks += '<i class="tick"></i>'
         elif ch == '+':
             out += '<sup>+</sup>' if not latin else '+'
         elif ch == '*':
@@ -285,6 +287,7 @@ body { font-family: "Noto Serif Sinhala","LKLUG","DejaVu Sans",serif; margin:0; 
 .c sup { font-size:9px; }
 .dot { position:absolute; width:3px; height:3px; border-radius:50%; background:#111; left:50%; margin-left:-1.5px; }
 .dot.up { top:0; } .dot.dn { bottom:-1px; }
+.tick { position:absolute; top:0; left:50%; margin-left:3px; width:1.4px; height:7px; background:#111; transform:rotate(25deg); }
 .chord { position:absolute; top:-1px; font:bold 11px "DejaVu Sans",sans-serif; color:#c01818; transform:translateX(-30%); }
 .bnote { position:absolute; right:3px; top:0; font:9px "DejaVu Sans",sans-serif; color:#555; }
 .tail { font:10px "DejaVu Sans",sans-serif; margin-left:6px; width:72px; flex:none; }

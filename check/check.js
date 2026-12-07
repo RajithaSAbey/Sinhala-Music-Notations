@@ -8,6 +8,13 @@ const save = () => { try { localStorage.setItem('nc.state', JSON.stringify(st));
 const norm = (t) => [...t].map((c) => (/[A-Za-z]/.test(c) && SIN[c.toUpperCase()]) || c).join('');
 
 let sel = new Set(); // indexes (in the token list) of the notes the person has tapped
+// Marks written after a note: ^ dot above (high octave), . dot below (low octave), ' tick above (sharp Ma), _ line under the note (flat)
+const MARKS = /[_^.']/g;
+const baseOf = (g) => g.replace(MARKS, '');
+function withMark(g, m, on) {
+  const ms = new Set(g.match(MARKS) || []); if (on) ms.add(m); else ms.delete(m);
+  return baseOf(g) + ['^', '.', "'", '_'].filter((x) => ms.has(x)).join('');
+}
 const tokensOf = (text) => text.trim().split(/\s+/).filter(Boolean);
 const isNote = (t) => t !== '(' && t !== ')';
 function setTokens(tokens) { $('#in').value = tokens.join(' '); cells($('#in').value); }
@@ -19,19 +26,18 @@ function cells(text) {
   toks.forEach((g, k) => {
     if (g === '(') { const w = document.createElement('span'); w.className = 'slur'; cur.append(w); stack.push(cur); cur = w; return; }
     if (g === ')') { cur = stack.pop() || box; return; }
-    const und = g.endsWith('_');
     const s = document.createElement('button');
     s.type = 'button';
-    s.className = 'cell' + (/^[+—\-‡]+$/.test(g) ? ' mark' : '') + (und ? ' u' : '') + (sel.has(k) ? ' sel' : '');
-    s.textContent = und ? g.slice(0, -1) : g;
+    s.className = 'cell' + (/^[+—\-‡]+$/.test(g) ? ' mark' : '') + (g.includes('_') ? ' u' : '') + (g.includes('^') ? ' up' : '') + (g.includes('.') ? ' dn' : '') + (g.includes("'") ? ' tk' : '') + (sel.has(k) ? ' sel' : '');
+    s.textContent = baseOf(g);
     s.setAttribute('aria-pressed', String(sel.has(k)));
     s.setAttribute('aria-label', `Note ${s.textContent}. Tap to select it`);
     s.addEventListener('click', () => { sel.has(k) ? sel.delete(k) : sel.add(k); cells($('#in').value); });
     cur.append(s);
   });
   const n = sel.size;
-  for (const id of ['#brk', '#bar', '#clr']) $(id).disabled = n === 0;
-  $('#selhint').textContent = n ? `${n} note${n === 1 ? '' : 's'} selected` : 'Tap the notes above that need a bar or a bracket under them';
+  for (const id of ['#brk', '#bar', '#tick', '#clr']) $(id).disabled = n === 0;
+  $('#selhint').textContent = n ? `${n} note${n === 1 ? '' : 's'} selected` : 'Tap the notes above that need a line, a tick or a bracket';
 }
 function dropBrackets(toks, from, to) { // remove brackets that surround or sit inside the range
   const out = []; const open = [];
@@ -56,16 +62,18 @@ function addBracket() {
   toks.splice(b + 1, 0, ')'); toks.splice(a, 0, '(');
   sel = new Set(); setTokens(toks); void noteTokens;
 }
-function toggleBar() {
+function toggleMark(m) {
   const toks = tokensOf($('#in').value);
-  const ks = [...sel]; const allOn = ks.every((k) => toks[k].endsWith('_'));
-  for (const k of ks) toks[k] = allOn ? toks[k].slice(0, -1) : (toks[k].endsWith('_') ? toks[k] : toks[k] + '_');
+  const ks = [...sel]; const allOn = ks.every((k) => toks[k].includes(m));
+  for (const k of ks) toks[k] = withMark(toks[k], m, !allOn);
   setTokens(toks);
 }
+const toggleBar = () => toggleMark('_');
+const toggleTick = () => toggleMark("'");
 function clearMarks() {
   let toks = tokensOf($('#in').value);
   const ks = [...sel].sort((a, b) => a - b);
-  for (const k of ks) if (toks[k].endsWith('_')) toks[k] = toks[k].slice(0, -1);
+  for (const k of ks) toks[k] = withMark(withMark(toks[k], '_', false), "'", false);
   toks = dropBrackets(toks, ks[0], ks.at(-1));
   sel = new Set(); setTokens(toks);
 }
@@ -110,7 +118,7 @@ function mark(status) {
 }
 function palette() {
   const pal = $('#pal');
-  for (const [k, n] of [['ස', 'sa'], ['රි', 'ri'], ['ග', 'ga'], ['ම', 'ma'], ['ප', 'pa'], ['ධ', 'dha'], ['නි', 'ni'], ['+', 'plus'], ['—', 'dash'], ['^', 'dot above'], ['_', 'bar under the note'], ['(', 'start of a bracket under the notes'], [')', 'end of the bracket'], [' ', 'space']]) {
+  for (const [k, n] of [['ස', 'sa'], ['රි', 'ri'], ['ග', 'ga'], ['ම', 'ma'], ['ප', 'pa'], ['ධ', 'dha'], ['නි', 'ni'], ['+', 'plus'], ['—', 'dash'], ['^', 'dot above (high octave)'], ['.', 'dot below (low octave)'], ["'", 'tick above (sharp Ma)'], ['_', 'line under the note (flat)'], ['(', 'start of a bracket under the notes'], [')', 'end of the bracket'], [' ', 'space']]) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'k'; b.setAttribute('aria-label', n); b.textContent = k === ' ' ? 'space' : k;
     b.addEventListener('click', () => {
       const el = $('#in'), a = el.selectionStart ?? el.value.length, z = el.selectionEnd ?? a;
@@ -145,7 +153,7 @@ async function send() {
   } catch { $('#loading').textContent = 'Could not load the page. Please reload.'; return; }
   $('#loading').hidden = true; $('#card').hidden = false;
   $('#in').addEventListener('input', () => { sel = new Set(); cells(norm($('#in').value)); });
-  $('#brk').onclick = addBracket; $('#bar').onclick = toggleBar; $('#clr').onclick = clearMarks;
+  $('#brk').onclick = addBracket; $('#bar').onclick = toggleBar; $('#tick').onclick = toggleTick; $('#clr').onclick = clearMarks;
   $('#ok').onclick = () => mark('ok'); $('#fix').onclick = () => mark('fix'); $('#skip').onclick = () => mark('skip');
   $('#prev').onclick = () => show(i - 1); $('#next').onclick = () => show(i + 1); $('#send').onclick = send;
   document.addEventListener('keydown', (e) => { if (e.target.matches('input,textarea')) return; if (e.key === 'ArrowRight') show(i + 1); if (e.key === 'ArrowLeft') show(i - 1); });
