@@ -26,15 +26,19 @@ for i, r in enumerate(R):
     a0, b0 = Y[i]
     for j, b in enumerate(r['bars']):
         a = b.get('a')
-        if not a or b.get('ad'):
+        if not a:
             continue
-        if not any(ch in SIN for t in a if not t.startswith('=') for ch in t):
+        # 'ad': the Sinhala line was never read from the picture (it was made from the English letters), so the page asks for it
+        todo = bool(b.get('ad')) and 'b' in b
+        if b.get('ad') and not todo:
+            continue
+        if not todo and not any(ch in SIN for t in a if not t.startswith('=') for ch in t):
             continue
         bid = f'R{i + 1}.B{j + 1}'
         crop = im.crop((X[j] - 10, max(0, a0 - 6), X[j + 1] + 10, min(im.height, b0 + 6)))
         crop = crop.resize((int(crop.width * 2.0), int(crop.height * 2.0)), Image.LANCZOS)
         crop.save(f'{OUT}/crops/{bid}.jpg', 'JPEG', quality=80)
         bars.append({'id': bid, 'where': cur, 'label': r.get('label') or '', 'bar': j + 1, 'chords': ' '.join(c for c, _ in b.get('c', [])),
-                     'text': to_text(a), 'latin': ' '.join(x for x in (t[1:] if t.startswith('=') else t for t in b.get('b', [])) if x and x != '|') if 'b' in b else '', 'img': f'crops/{bid}.jpg'})
+                     'text': '' if todo else to_text(a), 'todo': todo, 'latin': ' '.join(x for x in (t[1:] if t.startswith('=') else t for t in b.get('b', [])) if x and x != '|') if 'b' in b else '', 'img': f'crops/{bid}.jpg'})
 json.dump({'sheet': SHEET, 'bars': bars}, open(OUT + '/data.json', 'w', encoding='utf-8'), ensure_ascii=False)
 print(len(bars), 'bars')
