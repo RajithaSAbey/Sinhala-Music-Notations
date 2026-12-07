@@ -24,3 +24,23 @@ The original picture is not in the repository. A copy sits inside the draft PDF 
 - Arcs above notes (slurs written over the notes, as opposed to under them).
 - Only sheet 1 exists. More sheets need their own `*.rows.json` and `SHEET` name.
 - Sinhala-only notes are still marked as guesses (orange) until someone confirms them on the check page.
+
+## Standing rule: the 12 notes
+Whenever notes are suggested, give all 12 Hindustani notes in Sinhala letters, flat and sharp ones included, never only the 7 pure ones:
+
+| Hindustani | Sinhala | Mark |
+|---|---|---|
+| Sa | ස | pure |
+| komal Re | රි♭ | flat |
+| Re | රි | pure |
+| komal Ga | ග♭ | flat |
+| Ga | ග | pure |
+| Ma | ම | pure |
+| tivra Ma | ම♯ | sharp |
+| Pa | ප | pure |
+| komal Dha | ධ♭ | flat |
+| Dha | ධ | pure |
+| komal Ni | නි♭ | flat |
+| Ni | නි | pure |
+
+`typeset.py` and the check page do not draw ♭ and ♯ yet; until they do, a suggestion is written out in text.
