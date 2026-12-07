@@ -62,6 +62,18 @@ test('review page: check bars, correct one, send; nothing else is contacted', as
   assert.deepEqual(errors, []);
 });
 
+test('a bar nobody has read yet asks for the Sinhala letters and cannot be marked right', async () => {
+  const page = await browser.newPage();
+  await page.goto(`${base}check/#todo`);
+  await page.waitForSelector('#card:not([hidden])');
+  assert.match(await page.textContent('#rl'), /TYPE THE SINHALA LETTERS/);
+  assert.equal(await page.locator('#cells .cell').count(), 0);
+  assert.equal(await page.locator('#ok').isDisabled(), true);
+  await page.fill('#in', 'ධ රි^');
+  await page.click('#fix');
+  assert.equal(await page.locator('#chips .chip.fix').count(), 1);
+});
+
 test('sending with nothing checked is refused politely', async () => {
   const page = await browser.newPage();
   await page.goto(`${base}check/`);

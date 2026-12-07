@@ -85,6 +85,8 @@ function show(n) {
   $('#where').append(b, ` · ${d.label ? d.label + ' · ' : ''}bar ${d.bar}${d.chords ? ' · chord ' + d.chords : ''}`);
   $('#img').src = d.img;
   const cur = s.fix != null ? s.fix : d.text;
+  $('#rl').textContent = d.todo ? 'TYPE THE SINHALA LETTERS WRITTEN IN THIS BAR' : 'MY READING (ORANGE = GUESS)';
+  $('#ok').disabled = !!d.todo;
   sel = new Set(); $('#in').value = cur; cells(cur);
   const lat = $('#latin'); lat.replaceChildren();
   if (!d.latin) lat.textContent = 'none written in this bar';
@@ -157,5 +159,7 @@ async function send() {
   $('#ok').onclick = () => mark('ok'); $('#fix').onclick = () => mark('fix'); $('#skip').onclick = () => mark('skip');
   $('#prev').onclick = () => show(i - 1); $('#next').onclick = () => show(i + 1); $('#send').onclick = send;
   document.addEventListener('keydown', (e) => { if (e.target.matches('input,textarea')) return; if (e.key === 'ArrowRight') show(i + 1); if (e.key === 'ArrowLeft') show(i - 1); });
-  show(0);
+  const want = decodeURIComponent(location.hash.slice(1));
+  const first = want === 'todo' ? DATA.findIndex((d) => d.todo && !st[d.id]?.status) : DATA.findIndex((d) => d.id === want);
+  show(Math.max(0, first));
 })();
