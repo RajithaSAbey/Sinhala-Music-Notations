@@ -62,6 +62,16 @@ def render_tok(tok, derived=False):
 
 
 def line_html(toks, derived=False):
+    # a '|' splits a line into beats; every line of a bar with the same number of beats lines up beat under beat
+    if '|' in toks:
+        cells, cur = [], []
+        for t in toks:
+            if t == '|':
+                cells.append(cur); cur = []
+            else:
+                cur.append(t)
+        cells.append(cur)
+        return '<div class="ln grid">' + ''.join('<div class="gc">' + line_html(c, derived)[len('<div class="ln">'):-len('</div>')] + '</div>' for c in cells) + '</div>'
     out = ''
     stack = []
     cur = ''
@@ -121,7 +131,7 @@ def B(a=None, b=None, c=None, ad=False, note=None, m=None):
 
 
 def L(*xs):
-    return ['=' + x if x not in ('+', '—', '(', ')') else x for x in xs]
+    return ['=' + x if x not in ('+', '—', '(', ')', '|') else x for x in xs]
 
 
 def SL(*xs):
@@ -138,7 +148,7 @@ rows.append(row_html('Guit', [
     B(a=['R', 'M', 'D', 'M'], c=[('Dm', .55)]),
     B(a=['(', 'P', 'D', ')', '(', '—', 'M', ')', 'G', '—'], c=[('C', .45)]),
     B(a=['S', 'G', 'P', 'M']),
-    B(a=['(', 'G', 'M', ')', '(', '—', 'G', ')', 'R', '—'], m=['+', '', '+', '', 'M', 'D^'], b=L('+', '', '+', '', 'm', 'D^'), c=[('Dm', .05)]),
+    B(a=['(', 'G', 'M', ')', '|', '(', '—', 'G', ')', '|', 'R', '|', '—'], m=['+', '|', '+', '|', 'M', '|', 'D^'], b=L('+', '|', '+', '|', 'm', '|', 'D'), c=[('Dm', .05)]),
 ], sect='INTRO'))
 rows.append(row_html('SAX', [
     B(a=['R^', '—', '—', '—'], b=L('R^', '—', '—', '—'), ad=True),
@@ -277,6 +287,7 @@ body { font-family: "Noto Serif Sinhala","LKLUG","DejaVu Sans",serif; margin:0; 
 .bars { display:flex; flex:1; border-left:1.6px solid #111; }
 .bar { position:relative; flex:1; min-width:0; border-right:1.6px solid #111; padding:15px 4px 2px; }
 .ln { display:flex; justify-content:space-around; align-items:flex-end; min-height:21px; }
+.ln.grid { justify-content:stretch; } .gc { flex:1; display:flex; justify-content:center; align-items:flex-end; }
 .c { position:relative; min-width:16px; text-align:center; font-size:15px; line-height:21px; padding:0 1px; }
 .c.latin { font-family:"DejaVu Sans",sans-serif; font-size:12px; font-weight:600; }
 .c.mark { font-family:"DejaVu Sans",sans-serif; }

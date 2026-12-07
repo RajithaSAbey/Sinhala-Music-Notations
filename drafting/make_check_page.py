@@ -15,7 +15,7 @@ os.makedirs(OUT + '/crops', exist_ok=True)
 
 
 def to_text(tokens):
-    return ' '.join(''.join(SIN.get(ch, ch) for ch in t) for t in tokens if not t.startswith('='))
+    return ' '.join(''.join(SIN.get(ch, ch) for ch in t) for t in tokens if not t.startswith('=') and t != '|')
 
 
 bars = []
@@ -35,6 +35,6 @@ for i, r in enumerate(R):
         crop = crop.resize((int(crop.width * 2.0), int(crop.height * 2.0)), Image.LANCZOS)
         crop.save(f'{OUT}/crops/{bid}.jpg', 'JPEG', quality=80)
         bars.append({'id': bid, 'where': cur, 'label': r.get('label') or '', 'bar': j + 1, 'chords': ' '.join(c for c, _ in b.get('c', [])),
-                     'text': to_text(a), 'latin': ' '.join(x for x in (t[1:] if t.startswith('=') else t for t in b.get('b', [])) if x) if 'b' in b else '', 'img': f'crops/{bid}.jpg'})
+                     'text': to_text(a), 'latin': ' '.join(x for x in (t[1:] if t.startswith('=') else t for t in b.get('b', [])) if x and x != '|') if 'b' in b else '', 'img': f'crops/{bid}.jpg'})
 json.dump({'sheet': SHEET, 'bars': bars}, open(OUT + '/data.json', 'w', encoding='utf-8'), ensure_ascii=False)
 print(len(bars), 'bars')
