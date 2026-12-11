@@ -77,6 +77,17 @@ function clearMarks() {
   toks = dropBrackets(toks, ks[0], ks.at(-1));
   sel = new Set(); setTokens(toks);
 }
+function drawLatin(text) {
+  const lat = $('#latin'); lat.replaceChildren();
+  const toks = text.split(/\s+/).filter(Boolean);
+  if (!toks.length) { lat.textContent = 'none written in this bar'; return; }
+  const stack = []; let cur = lat;
+  for (const g of toks) {
+    if (g === '(') { const w = document.createElement('span'); w.className = 'slur'; cur.append(w); stack.push(cur); cur = w; continue; }
+    if (g === ')') { cur = stack.pop() || lat; continue; }
+    const und = g.endsWith('_'); const sp = document.createElement('span'); sp.className = 'lt' + (und ? ' u' : ''); sp.textContent = und ? g.slice(0, -1) : g; cur.append(sp);
+  }
+}
 function show(n) {
   i = Math.max(0, Math.min(DATA.length - 1, n));
   const d = DATA[i], s = st[d.id] || {};
@@ -85,19 +96,11 @@ function show(n) {
   $('#where').append(b, ` · ${d.label ? d.label + ' · ' : ''}bar ${d.bar}${d.chords ? ' · chord ' + d.chords : ''}`);
   $('#img').src = d.img;
   const cur = s.fix != null ? s.fix : d.text;
-  $('#rl').textContent = d.todo ? 'TYPE THE SINHALA LETTERS WRITTEN IN THIS BAR' : 'MY READING (ORANGE = GUESS)';
+  $('#rl').textContent = d.todo ? 'TYPE THE SINHALA LETTERS WRITTEN IN THIS BAR' : d.mine ? 'READ BY THE OWNER' : 'MY READING (ORANGE = GUESS)';
   $('#ok').disabled = !!d.todo;
+  $('#cells').classList.toggle('mine', !!d.mine);
   sel = new Set(); $('#in').value = cur; cells(cur);
-  const lat = $('#latin'); lat.replaceChildren();
-  if (!d.latin) lat.textContent = 'none written in this bar';
-  else {
-    const stack = []; let cur = lat;
-    for (const g of d.latin.split(/\s+/).filter(Boolean)) {
-      if (g === '(') { const w = document.createElement('span'); w.className = 'slur'; cur.append(w); stack.push(cur); cur = w; continue; }
-      if (g === ')') { cur = stack.pop() || lat; continue; }
-      const und = g.endsWith('_'); const sp = document.createElement('span'); sp.className = 'lt' + (und ? ' u' : ''); sp.textContent = und ? g.slice(0, -1) : g; cur.append(sp);
-    }
-  }
+  $('#lat').value = s.latin != null ? s.latin : (d.latin || ''); drawLatin($('#lat').value);
   $('#note').value = s.note || '';
   $('#count').textContent = `${i + 1} of ${DATA.length}`;
   $('#st').textContent = s.status ? { ok: 'Marked: looks right', fix: 'Marked: fixed', skip: 'Marked: cannot tell' }[s.status] : 'Not checked yet';
@@ -115,7 +118,8 @@ function draw() {
 }
 function mark(status) {
   const d = DATA[i], v = norm($('#in').value.trim());
-  st[d.id] = { status, fix: status === 'fix' ? v : undefined, note: $('#note').value.trim() }; save();
+  const lt = $('#lat').value.trim().replace(/\s+/g, ' ');
+  st[d.id] = { status, fix: status === 'fix' ? v : undefined, latin: lt !== (d.latin || '') ? lt : undefined, note: $('#note').value.trim() }; save();
   show(i < DATA.length - 1 ? i + 1 : i);
 }
 function palette() {
@@ -135,7 +139,7 @@ function palette() {
   pal.append(back, undo);
 }
 async function send() {
-  const answers = DATA.filter((d) => st[d.id]?.status).map((d) => ({ id: d.id, status: st[d.id].status, fix: st[d.id].fix || '', note: st[d.id].note || '' }));
+  const answers = DATA.filter((d) => st[d.id]?.status).map((d) => ({ id: d.id, status: st[d.id].status, fix: st[d.id].fix || '', note: st[d.id].note || '', ...(st[d.id].latin != null ? { latin: st[d.id].latin } : {}) }));
   const msg = $('#sent');
   if (!answers.length) { msg.textContent = 'Check at least one bar first.'; return; }
   $('#send').disabled = true; msg.textContent = 'Sending…';
@@ -154,6 +158,7 @@ async function send() {
     DATA = d.bars; SHEET = d.sheet;
   } catch { $('#loading').textContent = 'Could not load the page. Please reload.'; return; }
   $('#loading').hidden = true; $('#card').hidden = false;
+  $('#lat').addEventListener('input', () => drawLatin($('#lat').value));
   $('#in').addEventListener('input', () => { sel = new Set(); cells(norm($('#in').value)); });
   $('#brk').onclick = addBracket; $('#bar').onclick = toggleBar; $('#tick').onclick = toggleTick; $('#clr').onclick = clearMarks;
   $('#ok').onclick = () => mark('ok'); $('#fix').onclick = () => mark('fix'); $('#skip').onclick = () => mark('skip');
