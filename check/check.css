@@ -49,3 +49,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .sec h2{margin:0;font-size:.95rem;letter-spacing:.03em}.sec h2 small{font-weight:400;color:var(--mut)}
 #lat{margin-top:0}
 details.hint summary{cursor:pointer}
+
+.cells.en .cell{font-family:ui-monospace,Menlo,monospace;font-weight:600;font-size:1.25rem;letter-spacing:.04em;background:var(--line)}
+.cells.en .cell.mark{background:transparent}
+button.k.en{font-family:ui-monospace,Menlo,monospace}
+.acts button{min-height:40px;font-size:.9rem}
