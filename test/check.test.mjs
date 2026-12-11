@@ -82,7 +82,7 @@ test('the English letters can be corrected and are sent with the answer', async 
   await page.waitForSelector('#card:not([hidden])');
   assert.equal(await page.inputValue('#lat'), 'S D+_ G+_ S');
   await page.fill('#lat', 'S D+_ G+_ P');
-  assert.equal(await page.locator('#latin .lt').last().textContent(), 'P');
+  assert.equal(await page.locator('#latin .cell').last().textContent(), 'P');
   await page.fill('#in', 'ග ධ');
   await page.click('#fix');
   await page.fill('#who', 'T');
@@ -134,4 +134,39 @@ test('tap notes, then put a bracket, a flat line or a sharp tick on them', async
   await page.locator('#cells .cell').nth(0).click(); await page.locator('#cells .cell').nth(3).click();
   await page.click('#brk');
   assert.equal(await page.inputValue('#in'), '( ම ග ස ධ )');
+});
+
+test('the English letters get the same marks: bracket, line under, tick and dots', async () => {
+  const page = await browser.newPage({ viewport: { width: 400, height: 900 } });
+  let sent = null;
+  await page.route('https://intake.sinhala-music.workers.dev/**', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ status: 200, body: '{}' }); });
+  await page.goto(`${base}check/#R2.B3`);
+  await page.waitForSelector('#card:not([hidden])');
+  assert.equal(await page.inputValue('#lat'), 'S D+_ G+_ S');
+  assert.equal(await page.locator('#latin .cell.u').count(), 2);          // the two flats already shown with a line
+  await page.fill('#lat', 'S R G M');
+  assert.equal(await page.locator('#lbrk').isDisabled(), true);
+  await page.locator('#latin .cell').nth(1).click(); await page.locator('#latin .cell').nth(2).click();
+  assert.match(await page.textContent('#lselhint'), /2 notes selected/);
+  await page.click('#lbrk');
+  assert.equal(await page.inputValue('#lat'), 'S ( R G ) M');
+  assert.equal(await page.locator('#latin .slur .cell').count(), 2);
+  await page.locator('#latin .cell').nth(3).click(); await page.click('#lbar');
+  assert.equal(await page.inputValue('#lat'), 'S ( R G ) M_');
+  await page.locator('#latin .cell').nth(3).click();                       // M off, S on
+  await page.locator('#latin .cell').nth(0).click(); await page.click('#lhi');
+  assert.equal(await page.inputValue('#lat'), 'S^ ( R G ) M_');
+  await page.click('#llo');                                                // low octave replaces high
+  assert.equal(await page.inputValue('#lat'), 'S. ( R G ) M_');
+  await page.locator('#latin .cell').nth(0).click(); await page.locator('#latin .cell').nth(3).click(); await page.click('#ltick');
+  assert.match(await page.inputValue('#lat'), /M'_/);
+  assert.equal(await page.locator('#latin .cell.dn').count(), 1);
+  // the music notes box is not touched by any of this
+  assert.equal(await page.locator('#cells .cell.sel').count(), 0);
+  await page.locator('#latin .cell').nth(3).click();                       // M off
+  await page.locator('#latin .cell').nth(1).click(); await page.click('#lclr');
+  assert.equal(await page.inputValue('#lat'), "S. R G M'_");
+  await page.click('#fix'); await page.fill('#who', 'T'); await page.click('#send');
+  await page.waitForFunction(() => /Sent/.test(document.querySelector('#sent').textContent));
+  assert.equal(sent.answers[0].latin, "S. R G M'_");
 });
