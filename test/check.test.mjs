@@ -74,6 +74,23 @@ test('a bar nobody has read yet asks for the Sinhala letters and cannot be marke
   assert.equal(await page.locator('#chips .chip.fix').count(), 1);
 });
 
+test('the English letters can be corrected and are sent with the answer', async () => {
+  const page = await browser.newPage();
+  let sent = null;
+  await page.route('https://intake.sinhala-music.workers.dev/**', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ status: 200, body: '{}' }); });
+  await page.goto(`${base}check/#R2.B3`);
+  await page.waitForSelector('#card:not([hidden])');
+  assert.equal(await page.inputValue('#lat'), 'S D+_ G+_ S');
+  await page.fill('#lat', 'S D+_ G+_ P');
+  assert.equal(await page.locator('#latin .lt').last().textContent(), 'P');
+  await page.fill('#in', 'ග ධ');
+  await page.click('#fix');
+  await page.fill('#who', 'T');
+  await page.click('#send');
+  await page.waitForFunction(() => /Sent/.test(document.querySelector('#sent').textContent));
+  assert.equal(sent.answers[0].latin, 'S D+_ G+_ P');
+});
+
 test('sending with nothing checked is refused politely', async () => {
   const page = await browser.newPage();
   await page.goto(`${base}check/`);

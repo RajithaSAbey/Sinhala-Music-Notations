@@ -66,7 +66,7 @@ async function fix(req, env, cors) {
     const id = clean(a?.id, 12);
     const status = ['ok', 'fix', 'skip'].includes(a?.status) ? a.status : '';
     if (!/^R\d{1,2}\.B\d$/.test(id) || !status) continue;
-    answers.push({ id, status, fix: status === 'fix' ? clean(a.fix, 120) : '', note: clean(a?.note, 200) });
+    answers.push({ id, status, fix: status === 'fix' ? clean(a.fix, 120) : '', note: clean(a?.note, 200), ...(typeof a?.latin === 'string' ? { latin: clean(a.latin, 120) } : {}) });
   }
   if (!answers.length) return json(400, { error: 'Nothing to save.' }, cors);
   const key = `fixes/${sheet}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.json`;
