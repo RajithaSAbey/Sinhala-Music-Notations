@@ -12,19 +12,23 @@
 <main>
   <div class="top"><h1>Notation check, bar by bar</h1><span class="prog" id="prog"></span></div>
   <div class="bar"><i id="fill"></i></div>
-  <p class="hint">Thank you for helping. Each step shows one bar of a handwritten notation sheet, with my typed reading in orange. If my reading is right, press <b>Looks right</b>. If not, change the letters in the box (S R G M P D N in English letters also work) and press <b>Save my fix</b>. Marks: <b>^</b> a dot above the note (high octave), <b>.</b> a dot below it (low octave), <b>_</b> a line under the note (flat: komal Re, Ga, Dha, Ni), <b>'</b> a small tick above the note (sharp Ma), and <b>+</b> is copied as written. To put a <b>line</b>, a <b>tick</b> or a <b>bracket</b> on notes, tap the notes in the orange row (they get an outline), then press <b>Bracket under selected notes</b>, <b>Line under selected notes (flat)</b> or <b>Tick above selected notes (sharp Ma)</b>. Some bars have no reading yet (the box is empty): type the Sinhala letters you see written in the bar, and the English letters shown below it are support only, because they can be a different part. The English letters can be wrong too: change them in their own box. Check as many bars as you like, then press <b>Send my corrections</b>.</p>
+  <p class="hint">Thank you for helping. Each step shows one bar of a handwritten notation sheet. There are two separate boxes to correct: <b>1 · Music notes</b> (Sinhala letters, my reading in orange) and <b>2 · English letters</b> (the English letters written in the bar). Leave a box as it is when it is right. Check as many bars as you like, then press <b>Send my corrections</b>.</p>
+  <details class="hint"><summary>Marks and keys for the music notes</summary><p><b>^</b> a dot above the note (high octave), <b>.</b> a dot below it (low octave), <b>_</b> a line under the note (flat: komal Re, Ga, Dha, Ni), <b>'</b> a small tick above the note (sharp Ma), <b>+</b> is copied as written. To put a <b>line</b>, a <b>tick</b> or a <b>bracket</b> on notes, tap the notes in the orange row (they get an outline), then press the button for it. S R G M P D N in English letters also work in the notes box. Some bars have no reading yet: type the Sinhala letters you see. The English letters can be a different part from the notes, so they are corrected on their own.</p></details>
   <section class="card" aria-live="polite" id="card" hidden>
     <div class="where" id="where"></div>
     <div class="crop"><img id="img" alt="This bar in the original picture"></div>
-    <div><div class="lbl" id="rl">MY READING (ORANGE = GUESS)</div><div class="cells" id="cells"></div>
+    <div class="sec"><h2>1 · MUSIC NOTES <small>(Sinhala letters)</small></h2>
+      <div class="lbl" id="rl">MY READING (ORANGE = GUESS)</div><div class="cells" id="cells"></div>
       <div class="marks"><span class="hint" id="selhint"></span>
-        <div class="acts"><button type="button" id="brk" disabled>⌣ Bracket under selected notes</button><button type="button" id="bar" disabled>▁ Line under selected notes (flat)</button><button type="button" id="tick" disabled>´ Tick above selected notes (sharp Ma)</button><button type="button" id="clr" disabled>Remove lines, ticks and brackets</button></div></div></div>
-    <div><label class="lbl" for="lat">ENGLISH LETTERS WRITTEN IN THIS BAR (CORRECT THEM IF I READ THEM WRONG)</label><div class="latin" id="latin"></div>
-      <input id="lat" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" class="plain" placeholder="No English letters written in this bar"></div>
-    <div><label class="lbl" for="in">CORRECT IT HERE</label><input id="in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="acts"><button type="button" id="brk" disabled>⌣ Bracket under selected notes</button><button type="button" id="bar" disabled>▁ Line under selected notes (flat)</button><button type="button" id="tick" disabled>´ Tick above selected notes (sharp Ma)</button><button type="button" id="clr" disabled>Remove lines, ticks and brackets</button></div></div>
+      <label class="lbl" for="in">CORRECT THE MUSIC NOTES HERE</label><input id="in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
       <div class="pal" id="pal"></div></div>
+    <div class="sec"><h2>2 · ENGLISH LETTERS</h2>
+      <div class="lbl">AS I READ THEM</div><div class="latin" id="latin"></div>
+      <label class="lbl" for="lat">CORRECT THE ENGLISH LETTERS HERE</label>
+      <input id="lat" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" class="plain" placeholder="No English letters written in this bar"></div>
     <div><label class="lbl" for="note">NOTE (OPTIONAL)</label><input id="note" type="text" autocomplete="off" class="plain"></div>
-    <div class="acts"><button class="ok" id="ok" type="button">✓ Looks right</button><button class="p" id="fix" type="button">Save my fix</button><button id="skip" type="button">Cannot tell</button><span class="hint" id="st"></span></div>
+    <div class="acts"><button class="ok" id="ok" type="button">✓ Notes look right</button><button class="p" id="fix" type="button">Save my corrections</button><button id="skip" type="button">Cannot tell</button><span class="hint" id="st"></span></div>
   </section>
   <p id="loading" class="hint">Loading…</p>
   <div class="nav"><button id="prev" type="button">‹ Previous</button><span class="prog" id="count"></span><button id="next" type="button">Next ›</button></div>

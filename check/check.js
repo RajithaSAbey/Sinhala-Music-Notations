@@ -119,6 +119,8 @@ function draw() {
 function mark(status) {
   const d = DATA[i], v = norm($('#in').value.trim());
   const lt = $('#lat').value.trim().replace(/\s+/g, ' ');
+  // only the English letters changed: the notes are right as they were
+  if (status === 'fix' && !d.todo && v === norm(d.text.trim()) && lt !== (d.latin || '')) status = 'ok';
   st[d.id] = { status, fix: status === 'fix' ? v : undefined, latin: lt !== (d.latin || '') ? lt : undefined, note: $('#note').value.trim() }; save();
   show(i < DATA.length - 1 ? i + 1 : i);
 }
