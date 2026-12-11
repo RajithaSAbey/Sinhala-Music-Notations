@@ -12,6 +12,9 @@ const MARKS = /[_^.']/g;
 const ORDER = ['^', '.', "'", '_'];
 const isNote = (t) => t !== '(' && t !== ')';
 const tokensOf = (text) => text.trim().split(/\s+/).filter(Boolean);
+// Brackets and notes may be typed without spaces: ( R^S^) is read as ( R^ S^ ).
+// A new note starts after a ^ _ or ' mark (R^S^ is R^ and S^); a note keeps the + and the marks that follow it (D+_ is one note).
+const tokenize = (text) => tokensOf(text.replace(/[()]/g, ' $& ').replace(/([_^'])(?=[^\s_^.'+])/g, '$1 '));
 // Splits a written note into its letter and its marks. Sinhala: every mark is taken off. English: only the marks at the end (R.R._ keeps its inner dot).
 const splitSin = (g) => [g.replace(MARKS, ''), (g.match(MARKS) || []).join('')];
 const splitLat = (g) => { const m = g.match(/[_^.']*$/)[0]; return [g.slice(0, g.length - m.length), m]; };
@@ -32,7 +35,8 @@ function dropBrackets(toks, from, to) { // remove brackets that surround or sit 
 function editor(cfg) {
   const E = { sel: new Set() };
   const box = () => $(cfg.input);
-  const toks = () => tokensOf(cfg.norm ? cfg.norm(box().value) : box().value);
+  const toks = () => cfg.tokenize(cfg.norm ? cfg.norm(box().value) : box().value);
+  E.canon = (text) => cfg.tokenize(cfg.norm ? cfg.norm(text) : text).join(' ');
   E.draw = () => {
     const wrap = $(cfg.cells); wrap.replaceChildren();
     const t = toks();
@@ -105,8 +109,8 @@ function editor(cfg) {
   return E;
 }
 // buttons: [bracket, line under, tick above, dot above, dot below, remove]
-const MUS = editor({ input: '#in', cells: '#cells', hint: '#selhint', pal: '#pal', buttons: ['#brk', '#bar', '#tick', '#hi', '#lo', '#clr'], split: splitSin, norm });
-const LAT = editor({ input: '#lat', cells: '#latin', hint: '#lselhint', pal: '#lpal', buttons: ['#lbrk', '#lbar', '#ltick', '#lhi', '#llo', '#lclr'], split: splitLat, latin: true });
+const MUS = editor({ input: '#in', cells: '#cells', hint: '#selhint', pal: '#pal', buttons: ['#brk', '#bar', '#tick', '#hi', '#lo', '#clr'], split: splitSin, tokenize, norm });
+const LAT = editor({ input: '#lat', cells: '#latin', hint: '#lselhint', pal: '#lpal', buttons: ['#lbrk', '#lbar', '#ltick', '#lhi', '#llo', '#lclr'], split: splitLat, tokenize, latin: true });
 function show(n) {
   i = Math.max(0, Math.min(DATA.length - 1, n));
   const d = DATA[i], s = st[d.id] || {};
@@ -136,11 +140,11 @@ function draw() {
   });
 }
 function mark(status) {
-  const d = DATA[i], v = norm($('#in').value.trim());
-  const lt = $('#lat').value.trim().replace(/\s+/g, ' ');
+  const d = DATA[i], v = MUS.canon($('#in').value);
+  const lt = LAT.canon($('#lat').value), was = LAT.canon(d.latin || '');
   // only the English letters changed: the notes are right as they were
-  if (status === 'fix' && !d.todo && v === norm(d.text.trim()) && lt !== (d.latin || '')) status = 'ok';
-  st[d.id] = { status, fix: status === 'fix' ? v : undefined, latin: lt !== (d.latin || '') ? lt : undefined, note: $('#note').value.trim() }; save();
+  if (status === 'fix' && !d.todo && v === MUS.canon(d.text) && lt !== was) status = 'ok';
+  st[d.id] = { status, fix: status === 'fix' ? v : undefined, latin: lt !== was ? lt : undefined, note: $('#note').value.trim() }; save();
   show(i < DATA.length - 1 ? i + 1 : i);
 }
 function palette() {
