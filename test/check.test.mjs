@@ -170,3 +170,24 @@ test('the English letters get the same marks: bracket, line under, tick and dots
   await page.waitForFunction(() => /Sent/.test(document.querySelector('#sent').textContent));
   assert.equal(sent.answers[0].latin, "S. R G M'_");
 });
+
+test('brackets and notes typed without spaces still get their marks', async () => {
+  const page = await browser.newPage({ viewport: { width: 400, height: 900 } });
+  let sent = null;
+  await page.route('https://intake.sinhala-music.workers.dev/**', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ status: 200, body: '{}' }); });
+  await page.goto(`${base}check/#R2.B3`);
+  await page.waitForSelector('#card:not([hidden])');
+  await page.fill('#lat', '( R^S^)');
+  assert.deepEqual(await page.locator('#latin .cell').allTextContents(), ['R', 'S']);
+  assert.equal(await page.locator('#latin .slur .cell.up').count(), 2);
+  await page.fill('#in', '(ස^රි^) ග.');
+  assert.deepEqual(await page.locator('#cells .cell').allTextContents(), ['ස', 'රි', 'ග']);
+  assert.equal(await page.locator('#cells .slur .cell.up').count(), 2);
+  assert.equal(await page.locator('#cells .cell.dn').count(), 1);
+  await page.fill('#in', '(S^R^) G');                              // English letters typed in the music box
+  assert.equal(await page.locator('#cells .slur .cell.up').count(), 2);
+  await page.click('#fix'); await page.fill('#who', 'T'); await page.click('#send');
+  await page.waitForFunction(() => /Sent/.test(document.querySelector('#sent').textContent));
+  assert.equal(sent.answers[0].fix, '( ස^ රි^ ) ග');
+  assert.equal(sent.answers[0].latin, '( R^ S^ )');
+});
